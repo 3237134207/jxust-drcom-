@@ -1,0 +1,49 @@
+{
+    "username":  "",
+    "password":  "",
+    "portal":  "",
+    "portal_candidates":  [
+                              "http://172.22.255.35",
+                              "http://172.22.255.37",
+                              "http://172.22.255.36"
+                          ],
+    "gateway":  "172.22.0.1",
+    "probe_targets":  [
+                          [
+                              "223.5.5.5",
+                              443
+                          ],
+                          [
+                              "180.101.50.242",
+                              443
+                          ],
+                          [
+                              "119.29.29.29",
+                              443
+                          ]
+                      ],
+    "health_urls":  [
+                        "http://connect.rom.miui.com/generate_204",
+                        "http://www.gstatic.com/generate_204"
+                    ],
+    "check_interval":  20,
+    "fail_threshold":  2,
+    "portal_login":  false,
+    "client_guard":  true,
+    "client_exe":  "C:\\Drcom\\DrUpdateClient\\DrMain.exe",
+    "client_exe_fallbacks":  [
+                                 "C:\\Drcom\\DrUpdateClient\\DrClient.exe"
+                             ],
+    "client_restart_cooldown":  150,
+    "client_restart_max":  3,
+    "auth_wait_seconds":  180,
+    "auto_confirm_dialog":  true,
+    "dialog_title":  "网络选择",
+    "dialog_button":  "确定",
+    "dialog_choice":  "校园电信",
+    "tray_icon":  true,
+    "tray_promote":  true,
+    "login_timeout":  6.0,
+    "verbose":  false,
+    "enabled":  true
+}
