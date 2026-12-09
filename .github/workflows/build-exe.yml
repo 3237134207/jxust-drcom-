@@ -5,9 +5,15 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write        # 发布 Release 需要写权限，否则 GITHUB_TOKEN 只有 read
+
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - uses: actions/checkout@v4
 
@@ -15,18 +21,18 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: 安装 PyInstaller
+      - name: Install PyInstaller
         run: python -m pip install --upgrade pip pyinstaller
 
-      - name: 生成图标
+      - name: Generate icon
         run: python gen_icon.py
 
-      - name: 打包单文件 exe
+      - name: Build single-file exe
         run: >
           python -m PyInstaller --noconfirm --onefile --noconsole
           --name JXUST-DrCom --icon app.ico --hidden-import tray gui.py
 
-      - name: 收集产物
+      - name: Collect artifact
         uses: actions/upload-artifact@v4
         with:
           name: JXUST-DrCom-win64
@@ -35,23 +41,20 @@ jobs:
             config.example.json
             LICENSE
 
-      - name: 发布到 Release
+      - name: Pack zip
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/JXUST-DrCom.exe
-          generate_release_notes: true
-
-      - name: 打包 zip（便于直接下载）
-        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
         run: |
           New-Item -ItemType Directory -Force pkg | Out-Null
           Copy-Item dist/JXUST-DrCom.exe, config.example.json, LICENSE -Destination pkg
           Compress-Archive -Path pkg/* -DestinationPath "JXUST-DrCom-${{ github.ref_name }}-win64.zip"
-        shell: pwsh
 
-      - name: 上传 zip
+      - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: "JXUST-DrCom-${{ github.ref_name }}-win64.zip"
+          files: |
+            dist/JXUST-DrCom.exe
+            JXUST-DrCom-${{ github.ref_name }}-win64.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true

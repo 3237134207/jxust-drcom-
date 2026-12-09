@@ -2,7 +2,15 @@
 """生成 exe / 快捷方式用的 app.ico：绿色圆点（和托盘图标同一套配色），纯标准库。"""
 
 import struct
+import sys
 from pathlib import Path
+
+# Windows 的 CI 控制台是 cp1252，直接 print 中文会 UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 COLORS = {
     "online": (0x40, 0xB0, 0x3F),   # RGB 绿
@@ -59,4 +67,4 @@ def build(path: Path, rgb=COLORS["online"]) -> Path:
 
 if __name__ == "__main__":
     out = build(Path(__file__).resolve().parent / "app.ico")
-    print("已生成", out, out.stat().st_size, "字节", "尺寸:", SIZES)
+    print("icon written:", out, out.stat().st_size, "bytes", "sizes:", SIZES)
