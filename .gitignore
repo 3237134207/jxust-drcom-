@@ -1,0 +1,20 @@
+# ---- 运行时产物 ----
+__pycache__/
+*.py[cod]
+logs/
+.watch.lock
+.check_now
+.stop_now
+config.json
+
+# ---- 构建产物 ----
+build/
+dist/
+*.spec
+JXUST-DrCom.exe
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
