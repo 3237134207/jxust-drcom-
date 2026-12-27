@@ -193,6 +193,17 @@ def remove_task() -> tuple[bool, str]:
     return True, "已删除计划任务"
 
 
+def kill_daemon() -> bool:
+    """强行结束守护（调用方需已提权）。只杀锁文件里那个 PID，避免误杀设置窗口自己。"""
+    pid = daemon_pid()
+    if pid:
+        run_hidden(["taskkill", "/F", "/PID", str(pid)], timeout=20)
+    if task_exists():
+        task_cmd("/End", "/TN", TASK_NAME)
+    time.sleep(0.8)
+    return not daemon_pid()
+
+
 def save_config_patch(**kwargs) -> None:
     try:
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8")) if CONFIG_PATH.exists() else {}
@@ -329,8 +340,9 @@ class SettingsApp:
                  + (f"　更新于 {stamp.split()[-1]}" if stamp else "")
         )
         self.chk_autostart.config(text="开机自动启动（登录 Windows 时后台运行，最高权限）")
-        if self.var_autostart.get() != task_exists():
-            self.var_autostart.set(task_exists())
+        if not getattr(self, "_autostart_pending", False):
+            if self.var_autostart.get() != task_exists():
+                self.var_autostart.set(task_exists())
         self.root.after(2000, self.refresh)
 
     # ---- 开关回调
@@ -350,17 +362,24 @@ class SettingsApp:
         want = bool(self.var_autostart.get())
         has = task_exists()
         if want and not has:
+            self._autostart_pending = True
             if not self.do_elevated("--install-task", "注册开机自启需要管理员权限，请在弹窗里点「是」"):
+                self._autostart_pending = False
                 self.var_autostart.set(False)
                 return
+            self.hint("已请求管理员权限，正在注册计划任务…")
             self.root.after(2500, self.after_autostart, want)
         elif not want and has:
+            self._autostart_pending = True
             if not self.do_elevated("--remove-task", "取消开机自启需要管理员权限，请在弹窗里点「是」"):
+                self._autostart_pending = False
                 self.var_autostart.set(True)
                 return
+            self.hint("已请求管理员权限，正在删除计划任务…")
             self.root.after(2500, self.after_autostart, want)
 
     def after_autostart(self, want: bool) -> None:
+        self._autostart_pending = False
         ok = task_exists() == want
         self.var_autostart.set(task_exists())
         if ok:
@@ -453,6 +472,15 @@ class SettingsApp:
             # 进程退了，计划任务实例可能还是 Running；不等它收尾直接 /Run
             # 会被 MultipleInstancesPolicy=IgnoreNew 吃掉。
             task_cmd("/End", "/TN", TASK_NAME)
+        if daemon_pid():
+            # 守护是最高权限跑的，普通权限的任务管理器/命令行结束不了它
+            self.hint("守护权限较高，正在请求管理员权限结束它…")
+            _run_self_elevated("--kill-daemon")
+            for _ in range(15):
+                self.root.update()
+                time.sleep(0.4)
+                if not daemon_pid():
+                    break
         return not daemon_pid()
 
     def _start_daemon(self, tries: int = 8) -> bool:
@@ -520,10 +548,22 @@ def main() -> int:
         return drcom.main(args)
     if "--install-task" in args:
         ok, msg = install_task()
+        if not ok:
+            try:
+                messagebox.showerror(APP_TITLE, f"注册开机自启失败：\n{msg}")
+            except Exception:
+                pass
         return 0 if ok else 1
     if "--remove-task" in args:
         ok, msg = remove_task()
+        if not ok:
+            try:
+                messagebox.showerror(APP_TITLE, f"取消开机自启失败：\n{msg}")
+            except Exception:
+                pass
         return 0 if ok else 1
+    if "--kill-daemon" in args:
+        return 0 if kill_daemon() else 1
     return run_gui()
 
 

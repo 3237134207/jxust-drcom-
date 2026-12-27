@@ -47,8 +47,10 @@ MENU_LOG = 1002
 MENU_DIR = 1003
 MENU_CLIENT = 1004
 MENU_EXIT = 1005
+MENU_SETTINGS = 1006
 
 MENU_TEXT = {
+    MENU_SETTINGS: "打开设置窗口…",
     MENU_CHECK: "立即检测 / 重连",
     MENU_LOG: "打开今日日志",
     MENU_DIR: "打开程序目录",
@@ -444,8 +446,10 @@ class Tray:
                 return 0
             if msg == WM_TRAY:
                 code = int(lparam) & 0xFFFF
-                if code in (WM_LBUTTONUP, WM_LBUTTONDBLCLK):
-                    self.action = MENU_LOG
+                if code == WM_LBUTTONDBLCLK:
+                    self.action = MENU_SETTINGS     # 双击图标 = 打开设置窗口
+                elif code == WM_LBUTTONUP:
+                    self.action = MENU_SETTINGS     # 单击也打开设置（比开日志更有用）
                 elif code == WM_RBUTTONUP:
                     self._popup()
                 return 0
@@ -461,7 +465,7 @@ class Tray:
             pt = wintypes.POINT()
             user32.GetCursorPos(ctypes.byref(pt))
             menu = user32.CreatePopupMenu()
-            for mid in (MENU_CHECK, MENU_LOG, MENU_DIR, MENU_CLIENT, MENU_EXIT):
+            for mid in (MENU_SETTINGS, MENU_CHECK, MENU_LOG, MENU_DIR, MENU_CLIENT, MENU_EXIT):
                 user32.AppendMenuW(menu, MF_STRING, mid, MENU_TEXT[mid])
             user32.SetForegroundWindow(self.hwnd)
             cmd = user32.TrackPopupMenuEx(

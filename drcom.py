@@ -55,7 +55,7 @@ STATUS_PATH = LOG_DIR / "status.json"
 CHECK_FLAG = APP_DIR / ".check_now"
 STOP_FLAG = APP_DIR / ".stop_now"
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 DEFAULT_CONFIG = {
     "_readme": "username/password 填学号和密码；不想用网页认证就把 portal_login 设为 false",
@@ -729,7 +729,24 @@ _TRAY = None
 _WANT_EXIT = False
 _FORCE_CHECK = False
 
-MENU_CHECK, MENU_LOG, MENU_DIR, MENU_CLIENT, MENU_EXIT = 1001, 1002, 1003, 1004, 1005
+MENU_SETTINGS, MENU_CHECK, MENU_LOG, MENU_DIR, MENU_CLIENT, MENU_EXIT = (
+    1006, 1001, 1002, 1003, 1004, 1005)
+
+
+def _open_settings() -> None:
+    """从托盘打开发置窗口：重新跑一次自己（不带参数就是 GUI）。"""
+    try:
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable]
+        else:
+            cmd = [sys.executable, str(APP_DIR / "gui.py")]
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0)
+        subprocess.Popen(
+            cmd, cwd=str(APP_DIR), close_fds=True, creationflags=flags,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except Exception as exc:
+        log(f"  ! 打开设置窗口失败：{exc}")
 
 
 def _open_path(path) -> None:
@@ -774,7 +791,10 @@ def _handle_tray_action(cfg: dict, act: int | None) -> None:
     global _WANT_EXIT, _FORCE_CHECK
     if not act:
         return
-    if act == MENU_LOG:
+    if act == MENU_SETTINGS:
+        log("  → 托盘：打开设置窗口")
+        _open_settings()
+    elif act == MENU_LOG:
         open_target = LOG_DIR / f"auto_login_{datetime.now():%Y%m%d}.log"
         _open_path(open_target if open_target.exists() else LOG_DIR)
     elif act == MENU_DIR:
@@ -1261,6 +1281,9 @@ def client_guard(cfg: dict, *, online: bool, force: bool = False) -> str:
 
     if online:
         _reset_episode()
+        # 在线时绝不折腾客户端：DrClient 认证完成后自己退出是正常现象，
+        # 之前只看进程是否齐全，导致网络明明通着还被每 25 秒重启一次客户端。
+        return "ok"
 
     state = client_state()
     if state != "ok":
